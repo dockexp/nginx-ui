@@ -1,0 +1,52 @@
+name: Build and Push nginx-ui
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 * * *'
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Get latest nginx-ui release version
+        id: latest
+        run: |
+          echo "Fetching latest release from GitHub API..."
+          response=$(curl -sSL -H "Accept: application/vnd.github+json" https://api.github.com/repos/0xJacky/nginx-ui/releases/latest)
+          version=$(echo "$response" | jq -r .tag_name)
+          if [[ -z "$version" || "$version" == "null" ]]; then
+            echo "Failed to get latest release tag from GitHub API"
+            echo "$response"
+            exit 1
+          fi
+          version=${version#v}
+          echo "Latest version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v5
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/nginx-ui:${{ steps.latest.outputs.version }}
+            ghcr.io/${{ github.repository_owner }}/nginx-ui:latest
+          build-args: |
+            NGINX_UI_VERSION=${{ steps.latest.outputs.version }}

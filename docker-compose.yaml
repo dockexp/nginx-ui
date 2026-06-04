@@ -1,0 +1,14 @@
+services:
+  nginx-ui:
+    image: ghcr.io/dockexp/nginx:2.3.11
+    container_name: nginx-ui
+    restart: always
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      - ${APP:-/mnt/App}/NginxUI:/etc/nginx-ui
+      # 2. 【选填】如果您要用它管理宿主机（或其它容器）的 Nginx，请取消下面两行的注释
+      # - /etc/nginx:/etc/nginx
+      # - /var/log/nginx:/var/log/nginx
+    expose:
+      - 9000
